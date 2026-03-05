@@ -1,0 +1,57 @@
+# 采集配置
+crawlers:
+  baidu:
+    enabled: false
+    url: "https://top.baidu.com/board?tab=realtime"
+    max_items: 10
+  tencent:
+    enabled: true
+    url: "https://news.qq.com"
+    max_items: 15
+  sina_finance:
+    enabled: true
+    max_items: 20
+
+# 内容筛选
+filter:
+  # 感兴趣的关键词（为空则不过滤）
+  keywords: []
+  # 排除的关键词
+  exclude_keywords: ["广告", "推广", "综艺", "选秀", "八卦", "追星"]
+  # AI 智能筛选（财经科技相关性评分，1-10分）
+  ai_filter:
+    enabled: true
+    min_score: 5
+
+# AI 改写配置
+ai:
+  model: "deepseek-chat"
+  max_tokens: 1000
+  temperature: 0.7
+
+# 发布配置
+publisher:
+  platform: "xiaohongshu"
+  # 每天最多发布篇数
+  daily_limit: 1
+  # 每篇发布间隔（秒）
+  interval: 7200
+
+# 封面图配置
+cover:
+  width: 1080
+  height: 1440
+  font_size: 60
+  bg_color: "#FF4040"
+  text_color: "#FFFFFF"
+
+# 调度配置
+scheduler:
+  # 采集间隔（小时）
+  crawl_interval: 4
+  # 每次采集后发布几篇
+  publish_count: 1
+
+# 数据库
+database:
+  path: "data/ainews.db"
