@@ -22,5 +22,8 @@ logs/
 
 # 系统文件
 .DS_Store
-.codebuddy/
 Thumbs.db
+
+# CodeBuddy（保留 skills 目录，忽略其他）
+.codebuddy/*
+!.codebuddy/skills/

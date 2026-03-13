@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.ainews.autopublish</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/env</string>
+        <string>bash</string>
+        <!-- 修改为你的项目路径 -->
+        <string>/path/to/2026-ainews/auto_publish.sh</string>
+    </array>
+
+    <!-- 每日3个时段执行 -->
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict>
+            <key>Hour</key><integer>8</integer>
+            <key>Minute</key><integer>0</integer>
+        </dict>
+        <dict>
+            <key>Hour</key><integer>11</integer>
+            <key>Minute</key><integer>30</integer>
+        </dict>
+        <dict>
+            <key>Hour</key><integer>18</integer>
+            <key>Minute</key><integer>0</integer>
+        </dict>
+    </array>
+
+    <!-- 修改为你的项目路径 -->
+    <key>WorkingDirectory</key>
+    <string>/path/to/2026-ainews</string>
+
+    <key>StandardOutPath</key>
+    <string>/path/to/2026-ainews/logs/launchd_stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/path/to/2026-ainews/logs/launchd_stderr.log</string>
+
+    <key>RunAtLoad</key>
+    <false/>
+</dict>
+</plist>
