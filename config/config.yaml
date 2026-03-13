@@ -1,43 +1,123 @@
-# 采集配置
+# ============================================================
+# 采集配置（15个新闻源）
+# ============================================================
 crawlers:
+  # ── 主力财经源 ──
+  sina_finance:
+    enabled: true
+    max_items: 20
+  wsj:
+    enabled: true
+    max_items: 10
+
+  # ── A 股数据源（实时行情 + 资金流向 + 黄金） ──
+  a_stock:
+    enabled: true
+    max_items: 10      # A 股大盘快评 + 板块资金流向 + 快讯
+  north_south_fund:
+    enabled: true
+    max_items: 5       # 北向/南向资金动态
+  gold_price:
+    enabled: true
+    max_items: 5       # 黄金价格 + 大宗商品
+
+  # ── 科技垂直源（AI/OpenClaw 优先采集） ──
+  tech_36kr:
+    enabled: true
+    max_items: 15      # 36Kr 科技快讯
+  ithome:
+    enabled: true
+    max_items: 10      # IT之家科技新闻
+  quantumbit:
+    enabled: true
+    max_items: 10      # 量子位 AI 前沿
+
+  # ── 热点源 ──
+  tencent:
+    enabled: true
+    max_items: 15
+  weibo:
+    enabled: true
+    max_items: 15
+  douyin:
+    enabled: true
+    max_items: 10
+
+  # ── 权威源 ──
+  peoples_daily:
+    enabled: true
+    max_items: 10
+  cctv:
+    enabled: true
+    max_items: 10
+
+  # ── 深度源 ──
+  pengpai:
+    enabled: true
+    max_items: 15
+
+  # ── 平台源 ──
+  xiaohongshu_hot:
+    enabled: true
+    max_items: 10
+
+  # 旧配置（保留兼容）
   baidu:
     enabled: false
     url: "https://top.baidu.com/board?tab=realtime"
     max_items: 10
-  tencent:
-    enabled: true
-    url: "https://news.qq.com"
-    max_items: 15
-  sina_finance:
-    enabled: true
-    max_items: 20
 
+# ============================================================
 # 内容筛选
+# ============================================================
 filter:
   # 感兴趣的关键词（为空则不过滤）
   keywords: []
   # 排除的关键词
-  exclude_keywords: ["广告", "推广", "综艺", "选秀", "八卦", "追星"]
-  # AI 智能筛选（财经科技相关性评分，1-10分）
+  exclude_keywords:
+    - "广告"
+    - "推广"
+    - "综艺"
+    - "选秀"
+    - "八卦"
+    - "追星"
+    - "明星离婚"
+    - "娱乐圈"
+    - "选秀"
+    - "体育赛事"
+
+  # AI 智能筛选（多维度综合评分）
   ai_filter:
     enabled: true
-    min_score: 5
+    # 最低综合分（提高门槛，优中选优）
+    min_score: 6.0
 
+# ============================================================
+# 卡片生成配置
+# ============================================================
+card:
+  # 每张卡片最多条数（适配小红书图文规范）
+  max_items_per_card: 6
+
+# ============================================================
 # AI 改写配置
+# ============================================================
 ai:
   model: "deepseek-chat"
   max_tokens: 1000
   temperature: 0.7
 
+# ============================================================
 # 发布配置
+# ============================================================
 publisher:
   platform: "xiaohongshu"
-  # 每天最多发布篇数
-  daily_limit: 1
-  # 每篇发布间隔（秒）
+  daily_limit: 2
   interval: 7200
 
+# ============================================================
 # 封面图配置
+# ============================================================
 cover:
   width: 1080
   height: 1440
@@ -45,13 +125,39 @@ cover:
   bg_color: "#FF4040"
   text_color: "#FFFFFF"
 
+# ============================================================
 # 调度配置
+# ============================================================
 scheduler:
-  # 采集间隔（小时）
   crawl_interval: 4
-  # 每次采集后发布几篇
   publish_count: 1
+  # 定时发布时间（每日三次）
+  schedule_times:
+    - hour: 8
+      minute: 0
+      label: "早8点"
+    - hour: 11
+      minute: 30
+      label: "午间11:30"
+    - hour: 18
+      minute: 0
+      label: "晚6点"
 
+# ============================================================
+# 飞书通知配置（密钥在 .env 文件中设置）
+# ============================================================
+feishu:
+  # 发布后是否发送飞书通知
+  enabled: true
+  # 合集名称
+  collection_name: "每日热点快讯"
+  # 多维表格记录（运行 --init-bitable 自动创建）
+  bitable:
+    enabled: true
+    title: "小红书发布记录"
+
+# ============================================================
 # 数据库
+# ============================================================
 database:
   path: "data/ainews.db"

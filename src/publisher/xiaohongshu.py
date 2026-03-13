@@ -202,14 +202,159 @@ class XiaohongshuPublisher:
 
         return switched or True  # 即使没切换成功也继续尝试上传
 
-    async def publish(self, title: str, content: str, cover_path: str, auto_publish: bool = False) -> bool:
-        """发布图文笔记
+    async def _select_collection(self, collection_name: str = "每日热点快讯"):
+        """在内容设置中选择合集
+        
+        Args:
+            collection_name: 要选择的合集名称
+        """
+        print(f"[小红书] 正在选择合集: {collection_name}")
+
+        try:
+            # 先向下滚动页面，确保"内容设置"区域可见
+            await self.page.evaluate("window.scrollBy(0, 500)")
+            await asyncio.sleep(1)
+
+            # 策略1：点击「选择合集」按钮打开合集下拉
+            clicked_collection = False
+            for selector_fn in [
+                lambda: self.page.locator('text="选择合集"'),
+                lambda: self.page.locator('text="加入合集"'),
+                lambda: self.page.get_by_text("选择合集", exact=False),
+                lambda: self.page.get_by_text("加入合集", exact=False),
+            ]:
+                try:
+                    el = selector_fn()
+                    count = await el.count()
+                    if count > 0 and await el.first.is_visible():
+                        await el.first.click()
+                        print("[小红书] 已点击「选择合集」")
+                        clicked_collection = True
+                        await asyncio.sleep(2)
+                        break
+                except Exception:
+                    continue
+
+            # 策略1b: JS 点击
+            if not clicked_collection:
+                try:
+                    result = await self.page.evaluate("""
+                        () => {
+                            const keywords = ['选择合集', '加入合集'];
+                            const els = document.querySelectorAll('div, span, a, button, p');
+                            for (const kw of keywords) {
+                                for (const el of els) {
+                                    const text = el.textContent.trim();
+                                    if (text.includes(kw) && text.length <= kw.length + 6
+                                        && el.offsetWidth > 0 && el.offsetHeight > 0) {
+                                        el.click();
+                                        return {success: true, text: text};
+                                    }
+                                }
+                            }
+                            return {success: false};
+                        }
+                    """)
+                    if result.get("success"):
+                        print(f"[小红书] JS点击合集按钮: {result}")
+                        clicked_collection = True
+                        await asyncio.sleep(2)
+                except Exception as e:
+                    print(f"[小红书] JS点击合集按钮失败: {e}")
+
+            if not clicked_collection:
+                print("[小红书] ⚠️ 未找到「选择合集」按钮")
+                await self._save_debug("collection_btn")
+                return False
+
+            # 策略2：在下拉列表中选择目标合集
+            selected = False
+            for selector_fn in [
+                lambda: self.page.locator(f'text="{collection_name}"'),
+                lambda: self.page.get_by_text(collection_name, exact=True),
+                lambda: self.page.get_by_text(collection_name, exact=False),
+            ]:
+                try:
+                    el = selector_fn()
+                    count = await el.count()
+                    if count > 0:
+                        # 可能有多个匹配，找可见的那个
+                        for idx in range(count):
+                            item = el.nth(idx)
+                            if await item.is_visible():
+                                await item.click()
+                                print(f"[小红书] 已选择合集: {collection_name}")
+                                selected = True
+                                await asyncio.sleep(1)
+                                break
+                    if selected:
+                        break
+                except Exception:
+                    continue
+
+            # 策略2b: JS 点击合集名称
+            if not selected:
+                try:
+                    result = await self.page.evaluate(f"""
+                        () => {{
+                            const name = "{collection_name}";
+                            const els = document.querySelectorAll('div, span, li, a, p');
+                            for (const el of els) {{
+                                const text = el.textContent.trim();
+                                if (text === name && el.offsetWidth > 0 && el.offsetHeight > 0) {{
+                                    el.click();
+                                    return {{success: true, text: text}};
+                                }}
+                            }}
+                            // 模糊匹配
+                            for (const el of els) {{
+                                const text = el.textContent.trim();
+                                if (text.includes(name) && text.length <= name.length + 4
+                                    && el.offsetWidth > 0 && el.offsetHeight > 0) {{
+                                    el.click();
+                                    return {{success: true, text: text}};
+                                }}
+                            }}
+                            return {{success: false}};
+                        }}
+                    """)
+                    if result.get("success"):
+                        print(f"[小红书] JS选择合集: {result}")
+                        selected = True
+                        await asyncio.sleep(1)
+                except Exception as e:
+                    print(f"[小红书] JS选择合集失败: {e}")
+
+            if not selected:
+                print(f"[小红书] ⚠️ 未找到合集「{collection_name}」")
+                await self._save_debug("collection_select")
+                return False
+
+            # 滚动回顶部
+            await self.page.evaluate("window.scrollTo(0, 0)")
+            await asyncio.sleep(1)
+
+            return True
+
+        except Exception as e:
+            print(f"[小红书] 选择合集失败: {e}")
+            await self._save_debug("collection_error")
+            return False
+
+    async def publish(self, title: str, content: str, cover_path: str,
+                      image_paths: list[str] = None, auto_publish: bool = False,
+                      collection_name: str = None,
+                      keep_browser_open: bool = False) -> bool:
+        """发布图文笔记（支持多图）
         
         Args:
             title: 笔记标题
             content: 笔记正文
-            cover_path: 封面图路径
+            cover_path: 封面图路径（第1张图）
+            image_paths: 额外图片路径列表（第2张及以后），可选
             auto_publish: 是否自动发布。False 时填写完内容后等待用户确认再发布
+            collection_name: 要加入的合集名称，为 None 时不选择合集
+            keep_browser_open: 发布后是否保留浏览器打开
         """
         try:
             await self.ensure_login()
@@ -217,9 +362,16 @@ class XiaohongshuPublisher:
             # ========== 第0步：切换到"上传图文"选项卡 ==========
             await self._switch_to_image_tab()
 
-            # ========== 第1步：上传图片 ==========
-            print("[小红书] 正在上传图片...")
-            abs_cover = os.path.abspath(cover_path)
+            # ========== 第1步：上传图片（支持多图） ==========
+            # 合并所有图片路径：封面图 + 额外图片
+            all_images = [os.path.abspath(cover_path)]
+            if image_paths:
+                for p in image_paths:
+                    abs_p = os.path.abspath(p)
+                    if os.path.exists(abs_p):
+                        all_images.append(abs_p)
+
+            print(f"[小红书] 正在上传 {len(all_images)} 张图片...")
 
             uploaded = False
             # 多次尝试查找 file input（tab 切换后 DOM 可能需要时间）
@@ -232,15 +384,16 @@ class XiaohongshuPublisher:
                     accept = await fi.get_attribute("accept") or ""
                     print(f"[小红书]   input accept='{accept}'")
                     if any(ext in accept for ext in ["image", "jpg", "jpeg", "png", "webp"]):
-                        await fi.set_input_files(abs_cover)
-                        print(f"[小红书] 已上传封面图: {abs_cover}")
+                        # 一次性上传多张图片
+                        await fi.set_input_files(all_images)
+                        print(f"[小红书] 已上传 {len(all_images)} 张图片")
                         uploaded = True
                         break
 
                 # 如果没找到图片类型的，尝试第一个 file input
                 if not uploaded and file_inputs:
-                    await file_inputs[0].set_input_files(abs_cover)
-                    print(f"[小红书] 已上传封面图（首个input）: {abs_cover}")
+                    await file_inputs[0].set_input_files(all_images)
+                    print(f"[小红书] 已上传 {len(all_images)} 张图片（首个input）")
                     uploaded = True
 
                 if uploaded:
@@ -252,9 +405,10 @@ class XiaohongshuPublisher:
                 await self._save_debug("upload")
                 return False
 
-            # 等待图片上传和处理
-            print("[小红书] 等待图片处理完成...")
-            await asyncio.sleep(8)
+            # 等待图片上传和处理（多图需要更久）
+            wait_time = 8 + len(all_images) * 3
+            print(f"[小红书] 等待图片处理完成（约{wait_time}秒）...")
+            await asyncio.sleep(wait_time)
 
             # ========== 第2步：填写标题 ==========
             title_filled = False
@@ -319,13 +473,16 @@ class XiaohongshuPublisher:
 
             await asyncio.sleep(2)
 
+            # ========== 第3.5步：选择合集（如果指定了） ==========
+            if collection_name:
+                await self._select_collection(collection_name)
+
             # ========== 第4步：等待用户确认 或 自动发布 ==========
             if not auto_publish:
                 # 暂停，让用户在浏览器中预览并手动发布
                 print("\n" + "=" * 50)
                 print("📋 笔记内容已填写完毕！")
                 print(f"   标题: {title[:20]}")
-                print(f"   封面: {abs_cover}")
                 print("=" * 50)
                 print("  请在浏览器中检查内容，确认无误后点击「发布」按钮")
                 print("  关闭浏览器窗口即可结束程序")
@@ -373,6 +530,10 @@ class XiaohongshuPublisher:
                 except Exception:
                     print("[小红书] 未找到发布按钮")
                     await self._save_debug("publish")
+
+            # 如果需要保留浏览器打开
+            if keep_browser_open and published:
+                print("[小红书] 发布完成，浏览器保持打开")
 
             return published
 

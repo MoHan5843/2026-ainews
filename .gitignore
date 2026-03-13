@@ -1,9 +1,26 @@
+# 环境变量（含 API 密钥，不要提交）
 .env
+
+# Python
 .venv/
 __pycache__/
 *.pyc
+*.pyo
+*.egg-info/
+
+# 数据库
 *.db
+
+# 运行时数据（卡片图片/调试截图等）
 data/
+
+# 小红书登录态
 xhs_auth/
-.codebuddy/
+
+# 日志
+logs/
+
+# 系统文件
 .DS_Store
+.codebuddy/
+Thumbs.db
